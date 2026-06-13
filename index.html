@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>💣 扫雷 - Minesweeper</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --panel: #16213e;
+    --cell-hidden: #0f3460;
+    --cell-revealed: #1a1a2e;
+    --cell-hover: #1a508b;
+    --text: #e0e0e0;
+    --text-dim: #8892a4;
+    --gold: #f0c040;
+    --danger: #e74c3c;
+    --success: #2ecc71;
+    --info: #3498db;
+    --purple: #9b59b6;
+    --orange: #e67e22;
+    --radius: 8px;
+    --transition: 0.15s ease;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: #0a0a1a;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 20px 10px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 700px;
+    width: 100%;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    padding: 4px 0;
+  }
+  .header h1 {
+    font-size: 1.8rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+  }
+
+  /* ── Top bar ── */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--panel);
+    border-radius: var(--radius);
+    padding: 12px 18px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .counter {
+    background: #000;
+    color: #f00;
+    font-family: 'Courier New', monospace;
+    font-size: 1.6rem;
+    font-weight: bold;
+    padding: 6px 14px;
+    border-radius: 4px;
+    min-width: 60px;
+    text-align: center;
+    letter-spacing: 1px;
+  }
+  .counter.mines { color: #ff4444; }
+  .counter.timer { color: #44ff44; }
+
+  .face-btn {
+    width: 44px;
+    height: 44px;
+    font-size: 1.6rem;
+    border: none;
+    border-radius: 50%;
+    background: #2a2a4a;
+    cursor: pointer;
+    transition: var(--transition);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .face-btn:hover { background: #3a3a5a; transform: scale(1.05); }
+  .face-btn:active { transform: scale(0.95); }
+
+  .difficulty-select {
+    display: flex;
+    gap: 4px;
+    background: #1a1a30;
+    border-radius: 20px;
+    padding: 4px;
+  }
+  .diff-btn {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 16px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: transparent;
+    color: var(--text-dim);
+    transition: var(--transition);
+    white-space: nowrap;
+  }
+  .diff-btn.active {
+    background: var(--info);
+    color: #fff;
+  }
+  .diff-btn:hover:not(.active) {
+    color: var(--text);
+  }
+
+  /* Music toggle */
+  .music-btn {
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 50%;
+    background: #2a2a4a;
+    cursor: pointer;
+    font-size: 1.1rem;
+    transition: var(--transition);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .music-btn:hover { background: #3a3a5a; }
+  .music-btn.muted { opacity: 0.4; }
+
+  .flagmode-btn {
+    width: 36px;
+    height: 36px;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background: #2a2a4a;
+    cursor: pointer;
+    font-size: 1.1rem;
+    transition: var(--transition);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .flagmode-btn:hover { background: #3a3a5a; }
+  .flagmode-btn.active {
+    border-color: #ff4444;
+    background: #3a1a1a;
+    box-shadow: 0 0 10px rgba(255,68,68,0.3);
+  }
+
+  /* ── Power-ups bar ── */
+  .powerups {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .pup-card {
+    flex: 1;
+    min-width: 100px;
+    background: var(--panel);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: var(--transition);
+    border: 2px solid transparent;
+    position: relative;
+    overflow: hidden;
+  }
+  .pup-card:hover:not(.empty):not(.active-mode) {
+    border-color: #3a3a5a;
+    transform: translateY(-2px);
+  }
+  .pup-card.active-mode {
+    border-color: var(--gold) !important;
+    box-shadow: 0 0 16px rgba(240,192,64,0.3);
+    animation: pulse 1s infinite;
+  }
+  .pup-card.empty {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .pup-card.empty:hover {
+    transform: none;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 8px rgba(240,192,64,0.2); }
+    50% { box-shadow: 0 0 20px rgba(240,192,64,0.45); }
+  }
+  .pup-icon {
+    font-size: 1.8rem;
+    flex-shrink: 0;
+  }
+  .pup-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pup-name {
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .pup-desc {
+    font-size: 0.68rem;
+    color: var(--text-dim);
+  }
+  .pup-count {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background: var(--gold);
+    color: #000;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pup-card.empty .pup-count {
+    background: #555;
+    color: #999;
+  }
+
+  /* ── Board ── */
+  .board-wrap {
+    display: flex;
+    justify-content: center;
+  }
+  .board {
+    display: inline-grid;
+    gap: 2px;
+    background: #0d0d24;
+    padding: 6px;
+    border-radius: 6px;
+    box-shadow: 0 0 30px rgba(0,0,0,0.5);
+  }
+
+  .cell {
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 3px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.08s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .cell.hidden {
+    background: var(--cell-hidden);
+    box-shadow: inset 0 2px 0 rgba(255,255,255,0.08), inset 0 -2px 0 rgba(0,0,0,0.3);
+  }
+  .cell.hidden:hover {
+    background: var(--cell-hover);
+  }
+  .cell.hidden:active {
+    transform: scale(0.93);
+  }
+  .cell.revealed {
+    background: #141428;
+    cursor: default;
+  }
+  .cell.flagged {
+    background: var(--cell-hidden);
+    cursor: default;
+  }
+  .cell.mine-explode {
+    background: #400 !important;
+    animation: explode 0.4s ease;
+  }
+  @keyframes explode {
+    0% { transform: scale(1); background: #f00; }
+    50% { transform: scale(1.25); background: #ff0; }
+    100% { transform: scale(0.9); background: #400; }
+  }
+  .cell.wrong-flag {
+    background: #330 !important;
+    text-decoration: line-through;
+  }
+  .cell.xray-reveal {
+    background: #1a3a5c !important;
+    box-shadow: inset 0 0 8px rgba(52,152,219,0.5);
+    animation: xrayPulse 0.6s infinite alternate;
+  }
+  @keyframes xrayPulse {
+    from { box-shadow: inset 0 0 4px rgba(52,152,219,0.3); }
+    to { box-shadow: inset 0 0 12px rgba(52,152,219,0.7); }
+  }
+  .cell.hammer-clear {
+    animation: hammerPop 0.3s ease;
+  }
+  @keyframes hammerPop {
+    0% { transform: scale(1.3); background: var(--orange); }
+    100% { transform: scale(1); }
+  }
+
+  /* Number colors */
+  .n1 { color: #4fc3f7; }
+  .n2 { color: #66bb6a; }
+  .n3 { color: #ef5350; }
+  .n4 { color: #7e57c2; }
+  .n5 { color: #ff7043; }
+  .n6 { color: #26c6da; }
+  .n7 { color: #888; }
+  .n8 { color: #bbb; }
+
+  /* ── Message overlay ── */
+  .overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .overlay-box {
+    background: var(--panel);
+    border-radius: 16px;
+    padding: 32px 40px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    animation: popIn 0.3s ease;
+  }
+  @keyframes popIn {
+    from { transform: scale(0.8); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .overlay-icon { font-size: 3rem; margin-bottom: 8px; }
+  .overlay-title { font-size: 1.5rem; font-weight: 800; margin-bottom: 4px; }
+  .overlay-sub { font-size: 0.9rem; color: var(--text-dim); margin-bottom: 16px; }
+  .overlay-btn {
+    padding: 10px 32px;
+    border: none;
+    border-radius: 20px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    color: #fff;
+    background: var(--info);
+    transition: var(--transition);
+  }
+  .overlay-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(52,152,219,0.4);
+  }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #1f2937;
+    color: #fff;
+    padding: 8px 20px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    transition: transform 0.3s ease;
+    z-index: 200;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ── Responsive ── */
+  @media (max-width: 500px) {
+    .cell { width: 26px; height: 26px; font-size: 0.7rem; }
+    .board { gap: 1px; padding: 4px; }
+    .topbar { padding: 8px 12px; }
+    .counter { font-size: 1.2rem; padding: 4px 10px; min-width: 44px; }
+    .diff-btn { padding: 6px 10px; font-size: 0.7rem; }
+    .pup-card { padding: 8px 10px; }
+    .pup-icon { font-size: 1.4rem; }
+    .pup-name { font-size: 0.7rem; }
+    .pup-desc { font-size: 0.6rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <h1>💣 扫 雷</h1>
+  </div>
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="counter mines" id="mineCount">010</div>
+    <button class="face-btn" id="faceBtn" title="新游戏">🙂</button>
+    <button class="music-btn" id="musicBtn" title="音乐开关">🔊</button>
+    <button class="flagmode-btn" id="flagModeBtn" title="旗帜模式：左键插旗/取消旗帜">🚩</button>
+    <div class="counter timer" id="timer">000</div>
+    <div class="difficulty-select" id="diffSelect">
+      <button class="diff-btn active" data-diff="easy">简单 9×9</button>
+      <button class="diff-btn" data-diff="medium">中等 16×16</button>
+      <button class="diff-btn" data-diff="hard">困难 30×16</button>
+    </div>
+  </div>
+
+  <!-- Power-ups -->
+  <div class="powerups" id="powerups">
+    <div class="pup-card" data-pup="xray" title="点击后选择任意格子，显示周围2×2区域">
+      <span class="pup-icon">🔍</span>
+      <div class="pup-info">
+        <span class="pup-name">透视镜</span>
+        <span class="pup-desc">查看2×2区域</span>
+      </div>
+      <span class="pup-count">1</span>
+    </div>
+    <div class="pup-card" data-pup="hammer" title="点击后选择任意格子，消除周围3×3非雷方块">
+      <span class="pup-icon">🔨</span>
+      <div class="pup-info">
+        <span class="pup-name">消除锤</span>
+        <span class="pup-desc">消除3×3方块</span>
+      </div>
+      <span class="pup-count">1</span>
+    </div>
+    <div class="pup-card" data-pup="undo" title="撤回上一次操作">
+      <span class="pup-icon">💊</span>
+      <div class="pup-info">
+        <span class="pup-name">后悔药</span>
+        <span class="pup-desc">撤回一步操作</span>
+      </div>
+      <span class="pup-count">1</span>
+    </div>
+  </div>
+
+  <!-- Board -->
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+  </div>
+</div>
+
+<!-- Overlay for win/lose -->
+<div id="overlayContainer"></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  // ── Constants ────────────────────────
+  const DIFFICULTIES = {
+    easy:   { rows: 9,  cols: 9,  mines: 10, label: '简单' },
+    medium: { rows: 16, cols: 16, mines: 40, label: '中等' },
+    hard:   { rows: 16, cols: 30, mines: 99, label: '困难' },
+  };
+
+  // ── State ────────────────────────────
+  let difficulty = 'easy';
+  let rows, cols, totalMines;
+  let board = [];         // board[r][c] = { mine, revealed, flagged, adjacent }
+  let gameState = 'idle'; // idle | playing | won | lost
+  let minesRemaining = 0;
+  let timerSeconds = 0;
+  let timerInterval = null;
+  let firstClickDone = false;
+
+  // Power-ups (1 each, reset on new game)
+  let powerups = { xray: 1, hammer: 1, undo: 1 };
+  let activePowerup = null; // 'xray' | 'hammer' | null
+
+  // Undo history
+  let undoSnapshot = null; // deep copy of board state before last action
+
+  // Music
+  let musicMuted = false;
+  let musicStarted = false;
+  let audioCtx = null;
+  let musicInterval = null;
+  let musicStep = 0;
+
+  // Flag mode (left-click to place flag, for touch/mobile)
+  let flagMode = false;
+
+  // ── DOM refs ──
+  const $ = s => document.querySelector(s);
+  const $$ = s => document.querySelectorAll(s);
+
+  const boardEl = $('#board');
+  const mineCountEl = $('#mineCount');
+  const timerEl = $('#timer');
+  const faceBtn = $('#faceBtn');
+  const overlayContainer = $('#overlayContainer');
+  const toastEl = $('#toast');
+
+  // ── Music Engine ─────────────────────
+  // Zelda Ocarina of Time inspired medley
+  // 90 BPM, 16th-note step sequencer (667ms per beat, 167ms per step)
+
+  const NOTE_FREQS = {
+    C3:130.81, D3:146.83, E3:164.81, F3:174.61, G3:196.00, A3:220.00, B3:246.94,
+    C4:261.63, D4:293.66, E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88,
+    C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99, A5:880.00, B5:987.77,
+    C6:1046.5,
+  };
+
+  function initAudio() {
+    if (audioCtx) return;
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    } catch { /* browser doesn't support */ }
+  }
+
+  // ── Instrument: Ocarina (lead melody) ──
+  function playOcarina(time, freq, dur) {
+    if (!audioCtx || musicMuted || !freq) return;
+    const osc = audioCtx.createOscillator();
+    const vibOsc = audioCtx.createOscillator();
+    const vibGain = audioCtx.createGain();
+    const gain = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+
+    // Vibrato: 5.5 Hz subtle pitch modulation
+    vibOsc.type = 'sine';
+    vibOsc.frequency.value = 5.5;
+    vibGain.gain.value = 3;
+    vibOsc.connect(vibGain);
+    vibGain.connect(osc.frequency);
+
+    // Ocarina tone: triangle wave (hollow, flute-like)
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+
+    // Bandpass filter for breathy quality
+    filter.type = 'bandpass';
+    filter.frequency.value = Math.min(freq * 2.5, 3000);
+    filter.Q.value = 1.2;
+
+    // Volume envelope
+    const vol = 0.22;
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(vol, time + 0.03);
+    gain.gain.setValueAtTime(vol, time + dur * 0.7);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    // Send through a delay for reverb effect
+    const delay = audioCtx.createDelay(0.25);
+    delay.delayTime.value = 0.22;
+    const delayGain = audioCtx.createGain();
+    delayGain.gain.value = 0.12;
+    gain.connect(audioCtx.destination);
+    gain.connect(delay);
+    delay.connect(delayGain);
+    delayGain.connect(audioCtx.destination);
+
+    osc.start(time);
+    vibOsc.start(time);
+    osc.stop(time + dur + 0.3);
+    vibOsc.stop(time + dur + 0.3);
+  }
+
+  // ── Instrument: Harp (arpeggiated accompaniment) ──
+  function playHarp(time, freq, dur) {
+    if (!audioCtx || musicMuted || !freq) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    const vol = 0.10;
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(vol, time + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 400;
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(time);
+    osc.stop(time + dur + 0.1);
+  }
+
+  // ── Instrument: String Pad ──
+  function playPad(time, freq, dur) {
+    if (!audioCtx || musicMuted || !freq) return;
+    const osc = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+    osc.type = 'sawtooth';
+    osc.frequency.value = freq;
+    osc2.type = 'sawtooth';
+    osc2.frequency.value = freq * 1.005; // slight detune
+    filter.type = 'lowpass';
+    filter.frequency.value = 500;
+    filter.Q.value = 0.5;
+    const vol = 0.06;
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(vol, time + 0.15);
+    gain.gain.setValueAtTime(vol, time + dur * 0.8);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+    osc.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(time);
+    osc2.start(time);
+    osc.stop(time + dur + 0.2);
+    osc2.stop(time + dur + 0.2);
+  }
+
+  // ── Instrument: Frame Drum ──
+  function playDrum(time, vel) {
+    if (!audioCtx || musicMuted) return;
+    const bufferSize = audioCtx.sampleRate * 0.2;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      const t = i / bufferSize;
+      data[i] = (Math.random() * 2 - 1) * (1 - t) * Math.exp(-t * 8);
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    const bandpass = audioCtx.createBiquadFilter();
+    bandpass.type = 'bandpass';
+    bandpass.frequency.value = 200;
+    bandpass.Q.value = 0.6;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(vel * 0.35, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.18);
+    noise.connect(bandpass);
+    bandpass.connect(gain);
+    gain.connect(audioCtx.destination);
+    noise.start(time);
+    noise.stop(time + 0.2);
+  }
+
+  // ── Instrument: Shaker ──
+  function playShaker(time) {
+    if (!audioCtx || musicMuted) return;
+    const bufferSize = audioCtx.sampleRate * 0.04;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    const highpass = audioCtx.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.value = 6000;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.06, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+    noise.connect(highpass);
+    highpass.connect(gain);
+    gain.connect(audioCtx.destination);
+    noise.start(time);
+    noise.stop(time + 0.05);
+  }
+
+  // ── Zelda Ocarina Medley (20s loop, 96 BPM) ──
+  // 128 steps × 156ms = 20.0 seconds
+  // Melody: [noteName, startStep, durationSteps]; startStep -1 = rest
+
+  const MELODY_PHRASES = [
+    // Bar 1-2: Zelda's Lullaby (G major, gentle descending)
+    ['G4',0,3], ['E4',3,2], ['D4',5,3], ['G4',8,3], ['E4',11,2], ['D4',13,3],
+    // Bar 3-4: Saria's Song (F major, playful)
+    ['F4',16,2], ['A4',18,2], ['B4',20,2], ['F4',22,2], ['A4',24,2], ['B4',26,2], ['E5',28,2], ['D5',30,2],
+    // Bar 5-6: Song of Time (A minor, majestic)
+    ['A4',32,4], ['D4',36,4], ['F4',40,4], ['A4',44,3], ['C5',47,2],
+    // Bar 7-8: Epona's Song (D major, warm)
+    ['D4',48,3], ['G4',51,2], ['D4',53,3], ['A4',56,3], ['B4',59,2], ['A4',61,3],
+    // Bar 9-10: Zelda's Lullaby (higher octave variation)
+    ['G4',64,2], ['E5',66,3], ['D5',69,2], ['C5',71,2], ['G4',72,3], ['E5',75,2], ['D5',77,3],
+    // Bar 11-12: Lost Woods / Saria (upbeat)
+    ['F4',80,1], ['A4',81,1], ['B4',82,2], ['F4',84,1], ['A4',85,1], ['B4',86,2], ['D5',88,1], ['C5',89,1], ['A4',90,2], ['F4',92,2],
+    // Bar 13-14: Song of Storms (dramatic)
+    ['D4',96,2], ['F4',98,2], ['D5',100,4], ['C5',104,2], ['A4',106,2], ['F4',108,2], ['D4',110,2],
+    // Bar 15-16: Zelda's Lullaby reprise (gentle close)
+    ['G4',112,3], ['E4',115,3], ['D4',118,4], ['C4',122,2], ['D4',124,4],
+  ];
+
+  const CHORD_SEQUENCE = [
+    // Zelda: G - Em - C - D
+    ['G3','B3','D4'], ['E3','G3','B3'], ['C3','E3','G3'], ['D3','F3','A3'],
+    // Saria: F - Dm - Bb - C
+    ['F3','A3','C4'], ['D3','F3','A3'], ['A3','Bb3','D4'], ['C3','E3','G3'],
+    // Song of Time: Am - F - C - G
+    ['A2','C3','E3'], ['F2','A2','C3'], ['C3','E3','G3'], ['G2','B2','D3'],
+    // Epona: D - G - A - D
+    ['D3','F3','A3'], ['G2','B2','D3'], ['A2','C3','E3'], ['D3','F3','A3'],
+    // Zelda 2: G - Em - C - Am
+    ['G3','B3','D4'], ['E3','G3','B3'], ['C3','E3','G3'], ['A2','C3','E3'],
+    // Lost Woods: F - C - Bb - F
+    ['F3','A3','C4'], ['C3','E3','G3'], ['A3','Bb3','D4'], ['F3','A3','C4'],
+    // Song of Storms: Dm - Am - Bb - A
+    ['D3','F3','A3'], ['A2','C3','E3'], ['A3','Bb3','D4'], ['A2','C3','E3'],
+    // Zelda reprise: G - C - D - G
+    ['G3','B3','D4'], ['C3','E3','G3'], ['D3','F3','A3'], ['G2','B2','D3'],
+  ];
+
+  const BASS_SEQUENCE = [
+    'G2','E2','C2','D2',   // Zelda
+    'F2','D2','Bb1','C2',  // Saria
+    'A1','F1','C2','G1',   // Time
+    'D2','G1','A1','D2',   // Epona
+    'G2','E2','C2','A1',   // Zelda 2
+    'F2','C2','Bb1','F2',  // Woods
+    'D2','A1','Bb1','A1',  // Storms
+    'G2','C2','D2','G1',   // Reprise
+  ];
+
+  function musicTick() {
+    if (!audioCtx || musicMuted) return;
+    const now = audioCtx.currentTime;
+    const step = musicStep % 128;
+    const beat = Math.floor(step / 4);        // 0-31
+    const phraseIdx = Math.floor(beat / 4);   // 0-7
+
+    // ── Percussion ──
+    if (step % 8 === 0) playDrum(now, 0.9);
+    if (step % 8 === 4) playDrum(now + 0.01, 0.5);
+    if (step % 2 === 0) playShaker(now);
+    if (step % 4 === 3) playShaker(now + 0.04);
+
+    // ── Pad/Strings on chord changes ──
+    if (step % 4 === 0) {
+      const chordIdx = Math.min(beat, CHORD_SEQUENCE.length - 1);
+      const chord = CHORD_SEQUENCE[chordIdx];
+      if (chord) chord.forEach(note => playPad(now, NOTE_FREQS[note], 0.6));
+    }
+
+    // ── Bass on beat ──
+    if (step % 4 === 0) {
+      const bassNote = BASS_SEQUENCE[Math.min(beat, BASS_SEQUENCE.length - 1)];
+      if (bassNote && NOTE_FREQS[bassNote]) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = NOTE_FREQS[bassNote];
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 250;
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.6);
+      }
+    }
+
+    // ── Harp arpeggios ──
+    if (step % 2 === 0) {
+      const chordIdx = Math.min(beat, CHORD_SEQUENCE.length - 1);
+      const chord = CHORD_SEQUENCE[chordIdx];
+      if (chord) {
+        const noteIdx = (step / 2) % 3;
+        playHarp(now + 0.01, NOTE_FREQS[chord[Math.min(noteIdx, chord.length - 1)]], 0.15);
+      }
+    }
+
+    // ── Lead Melody ──
+    for (const [noteName, startStep, dur] of MELODY_PHRASES) {
+      if (startStep === step) {
+        const freq = NOTE_FREQS[noteName];
+        if (freq) playOcarina(now, freq, dur * (STEP_MS / 1000));
+      }
+    }
+
+    musicStep++;
+  }
+
+  const STEP_MS = 156; // 128 steps × 156ms = 19.97s ≈ 20s loop, ~96 BPM
+
+  function startMusic() {
+    if (musicStarted) return;
+    initAudio();
+    if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    musicStarted = true;
+    musicStep = 0;
+    updateMusicButton();
+    musicInterval = setInterval(musicTick, STEP_MS);
+    musicTick();
+  }
+
+  function stopMusic() {
+    musicStarted = false;
+    if (musicInterval) {
+      clearInterval(musicInterval);
+      musicInterval = null;
+    }
+    updateMusicButton();
+  }
+
+  function toggleMusic() {
+    musicMuted = !musicMuted;
+    if (musicMuted) {
+      stopMusic();
+    } else if (gameState === 'playing') {
+      startMusic();
+    }
+    updateMusicButton();
+  }
+
+  function updateMusicButton() {
+    const btn = $('#musicBtn');
+    if (!btn) return;
+    if (musicMuted || !musicStarted) {
+      btn.textContent = '🔇';
+      btn.classList.add('muted');
+    } else {
+      btn.textContent = '🔊';
+      btn.classList.remove('muted');
+    }
+  }
+
+  // ── Init ──
+  function init() {
+    const diff = DIFFICULTIES[difficulty];
+    rows = diff.rows;
+    cols = diff.cols;
+    totalMines = diff.mines;
+
+    board = [];
+    for (let r = 0; r < rows; r++) {
+      board[r] = [];
+      for (let c = 0; c < cols; c++) {
+        board[r][c] = {
+          mine: false,
+          revealed: false,
+          flagged: false,
+          adjacent: 0,
+        };
+      }
+    }
+
+    gameState = 'idle';
+    minesRemaining = totalMines;
+    timerSeconds = 0;
+    firstClickDone = false;
+    activePowerup = null;
+    flagMode = false;
+    updateFlagModeButton();
+    undoSnapshot = null;
+    powerups = { xray: 1, hammer: 1, undo: 1 };
+
+    clearInterval(timerInterval);
+    timerInterval = null;
+
+    stopMusic();
+
+    updateMineCount();
+    updateTimer();
+    updateFace();
+    renderBoard();
+    renderPowerups();
+    overlayContainer.innerHTML = '';
+
+    document.body.style.cursor = '';
+  }
+
+  // ── Place mines (avoids first-click cell + neighbors) ──
+  function placeMines(safeR, safeC) {
+    // Build safe zone: the clicked cell and its 8 neighbors
+    const safeZone = new Set();
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr = safeR + dr;
+        const nc = safeC + dc;
+        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+          safeZone.add(`${nr},${nc}`);
+        }
+      }
+    }
+
+    // Collect all non-safe cells
+    const candidates = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (!safeZone.has(`${r},${c}`)) {
+          candidates.push({ r, c });
+        }
+      }
+    }
+
+    // Shuffle and pick
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+
+    const mineCount = Math.min(totalMines, candidates.length);
+    for (let i = 0; i < mineCount; i++) {
+      const { r, c } = candidates[i];
+      board[r][c].mine = true;
+    }
+
+    // Calculate adjacent counts
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (board[r][c].mine) continue;
+        let count = 0;
+        forEachNeighbor(r, c, (nr, nc) => {
+          if (board[nr][nc].mine) count++;
+        });
+        board[r][c].adjacent = count;
+      }
+    }
+
+    firstClickDone = true;
+  }
+
+  function forEachNeighbor(r, c, fn) {
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+          fn(nr, nc);
+        }
+      }
+    }
+  }
+
+  // ── Reveal cell ──
+  function revealCell(r, c) {
+    if (board[r][c].revealed || board[r][c].flagged) return;
+
+    board[r][c].revealed = true;
+
+    if (board[r][c].mine) {
+      board[r][c].explode = true; // mark as the one that killed you
+      gameOver(r, c);
+      return;
+    }
+
+    // Flood fill if empty
+    if (board[r][c].adjacent === 0) {
+      forEachNeighbor(r, c, (nr, nc) => {
+        if (!board[nr][nc].revealed && !board[nr][nc].flagged && !board[nr][nc].mine) {
+          revealCell(nr, nc);
+        }
+      });
+    }
+
+    checkWin();
+  }
+
+  // ── Save/restore undo snapshot ──
+  function saveUndoSnapshot() {
+    undoSnapshot = {
+      board: board.map(row => row.map(cell => ({ ...cell }))),
+      time: timerSeconds,
+    };
+  }
+
+  function performUndo() {
+    if (!undoSnapshot) {
+      showToast('⚠️ 没有可撤回的操作');
+      return;
+    }
+
+    const wasLost = gameState === 'lost';
+
+    // Restore board
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        board[r][c] = { ...undoSnapshot.board[r][c] };
+      }
+    }
+
+    // Restore timer
+    timerSeconds = undoSnapshot.time;
+    undoSnapshot = null;
+
+    // If the game was lost, revive it
+    if (wasLost) {
+      gameState = 'playing';
+      updateFace();
+      overlayContainer.innerHTML = '';
+      startTimer();
+      startMusic();
+    }
+
+    // Recalculate minesRemaining
+    let flagged = 0;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (board[r][c].flagged) flagged++;
+      }
+    }
+    minesRemaining = totalMines - flagged;
+
+    powerups.undo = 0;
+    renderBoard();
+    renderPowerups();
+    updateMineCount();
+    showToast('⏪ 已撤回上一步操作');
+  }
+
+  // ── Power-up: X-ray (perspective lens) ──
+  function useXray(centerR, centerC) {
+    // Reveal a 2×2 area whose top-left is as close to center as possible
+    // but clamped to board bounds
+    const r1 = Math.max(0, Math.min(centerR, rows - 2));
+    const c1 = Math.max(0, Math.min(centerC, cols - 2));
+    const r2 = r1 + 1;
+    const c2 = c1 + 1;
+
+    saveUndoSnapshot();
+
+    const xrayCells = [];
+    for (let r = r1; r <= r2; r++) {
+      for (let c = c1; c <= c2; c++) {
+        if (!board[r][c].revealed && !board[r][c].flagged) {
+          board[r][c]._xrayReveal = true;
+          xrayCells.push({ r, c });
+        }
+      }
+    }
+
+    powerups.xray = 0;
+    activePowerup = null;
+    renderBoard();
+    renderPowerups();
+    document.body.style.cursor = '';
+    showToast('🔍 透视镜已使用！2×2区域显示中（3秒后消失）');
+
+    // Hide after 3 seconds
+    setTimeout(() => {
+      xrayCells.forEach(({ r, c }) => {
+        board[r][c]._xrayReveal = false;
+      });
+      // Don't re-render if game ended during the wait
+      if (gameState === 'playing') {
+        renderBoard();
+      }
+    }, 3000);
+  }
+
+  // ── Power-up: Hammer ──
+  function useHammer(centerR, centerC) {
+    saveUndoSnapshot();
+
+    let cleared = 0;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr = centerR + dr;
+        const nc = centerC + dc;
+        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+          if (!board[nr][nc].mine && !board[nr][nc].revealed) {
+            board[nr][nc]._hammerClear = true;
+            board[nr][nc].flagged = false;
+            cleared++;
+            // Reveal non-mine cells
+            revealCell(nr, nc);
+          }
+        }
+      }
+    }
+
+    // Recalculate mines remaining
+    let flagged = 0;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (board[r][c].flagged) flagged++;
+      }
+    }
+    minesRemaining = totalMines - flagged;
+
+    powerups.hammer = 0;
+    activePowerup = null;
+    renderBoard();
+    // Clear animation flags after render
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        board[r][c]._hammerClear = false;
+      }
+    }
+    renderPowerups();
+    updateMineCount();
+    document.body.style.cursor = '';
+    showToast(`🔨 消除锤已使用！清除了 ${cleared} 个方块`);
+  }
+
+  // ── Win / Lose ──
+  function checkWin() {
+    let allRevealed = true;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (!board[r][c].mine && !board[r][c].revealed) {
+          allRevealed = false;
+          break;
+        }
+      }
+      if (!allRevealed) break;
+    }
+
+    if (allRevealed) {
+      // Flag all remaining mines
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (board[r][c].mine) board[r][c].flagged = true;
+        }
+      }
+      gameState = 'won';
+      minesRemaining = 0;
+      updateMineCount();
+      clearInterval(timerInterval);
+      timerInterval = null;
+      stopMusic();
+      updateFace();
+      renderBoard();
+      showOverlay('🎉', '你赢了！', `${timerSeconds} 秒完成`, '#2ecc71');
+    }
+  }
+
+  function gameOver(clickR, clickC) {
+    gameState = 'lost';
+    clearInterval(timerInterval);
+    timerInterval = null;
+    stopMusic();
+    updateFace();
+
+    // Reveal all mines
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (board[r][c].mine) {
+          board[r][c].revealed = true;
+        }
+      }
+    }
+
+    renderBoard();
+
+    const canUndo = powerups.undo > 0 && undoSnapshot !== null;
+    const buttons = [{ text: '再来一局', color: '#3498db', action: 'window._newGame()' }];
+    if (canUndo) {
+      buttons.unshift({ text: '💊 使用后悔药', color: '#f0c040', textColor: '#000', action: 'window._undoFromOverlay()' });
+    }
+    showOverlay('💥', '游戏结束', '你踩到地雷了！', '#e74c3c', buttons);
+  }
+
+  function showOverlay(icon, title, sub, color, buttons) {
+    const btns = buttons || [{ text: '再来一局', color: '#3498db', action: 'window._newGame()' }];
+    const btnHtml = btns.map(b => {
+      const tc = b.textColor || '#fff';
+      return `<button class="overlay-btn" style="background:${b.color};color:${tc};margin:0 4px;" onclick="${b.action}">${b.text}</button>`;
+    }).join('');
+    overlayContainer.innerHTML = `
+      <div class="overlay">
+        <div class="overlay-box">
+          <div class="overlay-icon">${icon}</div>
+          <div class="overlay-title" style="color:${color}">${title}</div>
+          <div class="overlay-sub">${sub}</div>
+          <div>${btnHtml}</div>
+        </div>
+      </div>`;
+  }
+  // Expose for overlay buttons
+  window._undoFromOverlay = () => {
+    overlayContainer.innerHTML = '';
+    performUndo();
+  };
+  // Expose for overlay button
+  window._newGame = () => {
+    overlayContainer.innerHTML = '';
+    init();
+  };
+
+  // ── Render ──
+  function renderBoard() {
+    const diff = DIFFICULTIES[difficulty];
+    boardEl.style.gridTemplateColumns = `repeat(${diff.cols}, 1fr)`;
+
+    let html = '';
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cell = board[r][c];
+        let cls = 'cell ';
+        let content = '';
+
+        if (cell._xrayReveal) {
+          // X-ray temporary reveal
+          cls += 'xray-reveal';
+          if (cell.mine) {
+            content = '💣';
+          } else if (cell.adjacent > 0) {
+            content = cell.adjacent;
+            cls += ` n${cell.adjacent}`;
+          }
+        } else if (cell.revealed) {
+          cls += 'revealed';
+          if (cell.mine) {
+            if (cell.explode) {
+              cls += ' mine-explode';
+            }
+            content = '💣';
+          } else if (cell.adjacent > 0) {
+            content = cell.adjacent;
+            cls += ` n${cell.adjacent}`;
+          }
+        } else if (cell.flagged) {
+          cls += 'flagged';
+          if (gameState === 'lost' && !cell.mine) {
+            cls += ' wrong-flag';
+            content = '❌';
+          } else {
+            content = '🚩';
+          }
+        } else {
+          cls += 'hidden';
+        }
+
+        if (cell._hammerClear) {
+          cls += ' hammer-clear';
+        }
+
+        html += `<div class="${cls}" data-r="${r}" data-c="${c}">${content}</div>`;
+      }
+    }
+    boardEl.innerHTML = html;
+  }
+
+  function renderPowerups() {
+    const cards = $$('.pup-card');
+    cards.forEach(card => {
+      const type = card.dataset.pup;
+      const count = powerups[type];
+      const countEl = card.querySelector('.pup-count');
+      countEl.textContent = count;
+
+      if (activePowerup === type) {
+        card.classList.add('active-mode');
+        card.classList.remove('empty');
+      } else if (count <= 0) {
+        card.classList.add('empty');
+        card.classList.remove('active-mode');
+      } else {
+        card.classList.remove('empty', 'active-mode');
+      }
+    });
+
+    // Update cursor
+    if (activePowerup) {
+      document.body.style.cursor = 'crosshair';
+    } else {
+      document.body.style.cursor = '';
+    }
+  }
+
+  function updateMineCount() {
+    const display = Math.max(0, Math.min(999, minesRemaining));
+    mineCountEl.textContent = String(display).padStart(3, '0');
+  }
+
+  function updateTimer() {
+    timerEl.textContent = String(Math.min(999, timerSeconds)).padStart(3, '0');
+  }
+
+  function updateFace() {
+    if (gameState === 'won') faceBtn.textContent = '😎';
+    else if (gameState === 'lost') faceBtn.textContent = '😵';
+    else faceBtn.textContent = '🙂';
+  }
+
+  // ── Toast ──
+  let toastTimer;
+  function showToast(msg) {
+    clearTimeout(toastTimer);
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+  }
+
+  // ── Events ──
+  boardEl.addEventListener('click', e => {
+    const cellEl = e.target.closest('.cell');
+    if (!cellEl) return;
+    const r = parseInt(cellEl.dataset.r);
+    const c = parseInt(cellEl.dataset.c);
+
+    if (gameState === 'won' || gameState === 'lost') return;
+
+    // Power-up mode
+    if (activePowerup === 'xray') {
+      if (board[r][c].revealed || board[r][c].flagged) {
+        showToast('⚠️ 请选择未揭示的格子');
+        return;
+      }
+      useXray(r, c);
+      return;
+    }
+
+    if (activePowerup === 'hammer') {
+      useHammer(r, c);
+      return;
+    }
+
+    // Flag mode: left-click toggles flag
+    if (flagMode) {
+      if (board[r][c].revealed) return;
+      if (!firstClickDone) return;
+      saveUndoSnapshot();
+      if (board[r][c].flagged) {
+        board[r][c].flagged = false;
+        minesRemaining++;
+      } else {
+        board[r][c].flagged = true;
+        minesRemaining--;
+      }
+      updateMineCount();
+      renderBoard();
+      return;
+    }
+
+    // Normal click
+    if (board[r][c].revealed || board[r][c].flagged) return;
+
+    // First click: start game
+    if (!firstClickDone) {
+      placeMines(r, c);
+      gameState = 'playing';
+      startTimer();
+      startMusic();
+      updateFace();
+    }
+
+    // Save undo snapshot before this action
+    if (gameState === 'playing') {
+      saveUndoSnapshot();
+    }
+
+    revealCell(r, c);
+    updateMineCount();
+    renderBoard();
+  });
+
+  // Flag mode button
+  $('#flagModeBtn').addEventListener('click', () => {
+    flagMode = !flagMode;
+    if (flagMode) {
+      activePowerup = null;
+      renderPowerups();
+    }
+    updateFlagModeButton();
+  });
+
+  function updateFlagModeButton() {
+    const btn = $('#flagModeBtn');
+    if (!btn) return;
+    if (flagMode) {
+      btn.classList.add('active');
+      btn.textContent = '🚩';
+      document.body.style.cursor = 'pointer';
+    } else {
+      btn.classList.remove('active');
+      btn.textContent = '🚩';
+      document.body.style.cursor = '';
+    }
+  }
+
+  // Right-click to flag
+  boardEl.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (activePowerup) {
+      // Cancel powerup mode on right click
+      activePowerup = null;
+      renderPowerups();
+      showToast('已取消道具使用');
+      return;
+    }
+
+    const cellEl = e.target.closest('.cell');
+    if (!cellEl) return;
+
+    const r = parseInt(cellEl.dataset.r);
+    const c = parseInt(cellEl.dataset.c);
+
+    if (gameState === 'won' || gameState === 'lost') return;
+    if (board[r][c].revealed) return;
+
+    if (!firstClickDone) return; // can't flag before first reveal
+
+    saveUndoSnapshot();
+
+    if (board[r][c].flagged) {
+      board[r][c].flagged = false;
+      minesRemaining++;
+    } else {
+      board[r][c].flagged = true;
+      minesRemaining--;
+    }
+
+    updateMineCount();
+    renderBoard();
+  });
+
+  // Power-up card clicks
+  $('#powerups').addEventListener('click', e => {
+    const card = e.target.closest('.pup-card');
+    if (!card) return;
+    const type = card.dataset.pup;
+
+    if (gameState !== 'playing') {
+      showToast('⚠️ 请先开始游戏');
+      return;
+    }
+
+    if (powerups[type] <= 0) {
+      showToast('⚠️ 该道具已用完');
+      return;
+    }
+
+    if (type === 'undo') {
+      performUndo();
+      return;
+    }
+
+    // Toggle powerup mode
+    if (activePowerup === type) {
+      activePowerup = null;
+      showToast('已取消道具使用');
+    } else {
+      activePowerup = type;
+      if (type === 'xray') {
+        showToast('🔍 请点击一个格子查看2×2区域');
+      } else if (type === 'hammer') {
+        showToast('🔨 请点击一个格子消除周围3×3方块');
+      }
+    }
+    renderPowerups();
+  });
+
+  // Face button (new game)
+  faceBtn.addEventListener('click', () => {
+    init();
+  });
+
+  // Music button
+  $('#musicBtn').addEventListener('click', toggleMusic);
+
+  // Difficulty buttons
+  $$('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      difficulty = btn.dataset.diff;
+      $$('.diff-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      init();
+    });
+  });
+
+  // Keyboard: Escape to cancel powerup
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if (activePowerup) {
+        activePowerup = null;
+        renderPowerups();
+        showToast('已取消道具使用');
+      } else if (flagMode) {
+        flagMode = false;
+        updateFlagModeButton();
+        showToast('已退出旗帜模式');
+      }
+    }
+  });
+
+  function startTimer() {
+    if (timerInterval) return;
+    timerInterval = setInterval(() => {
+      timerSeconds++;
+      updateTimer();
+    }, 1000);
+  }
+
+  // ── Boot ──
+  init();
+})();
+</script>
+
+</body>
+</html>
